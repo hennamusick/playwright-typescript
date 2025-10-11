@@ -3,10 +3,18 @@ const HomePage = require('../pages/HomePage');
 
 test.describe('Form Automation Tests', () => {
     let homePage;
+    let page;
 
-    test.beforeEach(async ({ page }) => {
+    test.beforeEach(async ({ page: testPage }) => {
+        page = testPage;
         homePage = new HomePage(page);
         await homePage.navigate();
+    });
+
+    test.afterEach(async () => {
+        if (page) {
+            await page.close();
+        }
     });
 
     test('should fill and submit the form', async () => {
