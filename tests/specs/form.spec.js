@@ -6,11 +6,19 @@ const Helper = require('../utils/Helper');
 test.describe('Form Automation Tests', () => {
     let homePage;
     let page;
+    let browser;
 
-    test.beforeEach(async ({ page: testPage }) => {
+    test.beforeEach(async ({ page: testPage, browser: testBrowser }) => {
         page = testPage;
+        browser = testBrowser;
         homePage = new HomePage(page);
         await homePage.navigate();
+    });
+
+    test.afterAll(async () => {
+        if (browser) {
+            await browser.close();
+        }
     });
 
     test.afterEach(async () => {
