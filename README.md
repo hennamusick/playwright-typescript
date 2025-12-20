@@ -1,6 +1,19 @@
 # Playwright TypeScript E2E Framework
 
-Playwright + TypeScript E2E tests structured with a Maven-style layout inspired by `selenium-java-maven`.
+End-to-end test automation framework using Playwright + TypeScript, structured with a Maven-style layout inspired by `selenium-java-maven`.
+
+## 📋 Table of Contents
+- [Project Structure](#structure)
+- [Framework Architecture](#-framework-architecture)
+  - [Page Object Model (POM)](#page-object-model-pom)
+  - [BasePage Implementation](#basepage-implementation---line-by-line)
+  - [Alert Handling Pattern](#alert-handling-pattern)
+  - [Test Data Management](#test-data-management)
+  - [Helper Utilities](#helper-utilities)
+- [Configuration](#-configuration)
+- [Commands](#commands)
+- [Test Examples](#-test-examples)
+- [Technologies](#-technologies-used)
 
 ## Structure
 
@@ -10,12 +23,14 @@ playwright-javascript/
 │   ├── main/
 │   │   ├── pages/        # Page Objects (POM)
 │   │   │   ├── BasePage.ts
-│   │   │   └── HomePage.ts
+│   │   │   ├── HomePage.ts
+│   │   │   └── AlertsPage.ts
 │   │   └── config/       # Centralized config consumed by Playwright
 │   │       └── config.ts
 │   └── test/
 │       ├── specs/        # Test files (suites/specs)
-│       │   └── form.spec.ts
+│       │   ├── form.spec.ts
+│       │   └── alerts.spec.ts
 │       ├── utils/        # Shared helpers
 │       │   └── Helper.ts
 │       └── data/         # Test data models & factories
@@ -27,12 +42,528 @@ playwright-javascript/
 └── README.md
 ```
 
-## Commands
-- Run tests: `npm test`
-- Headed mode: `npm run test:headed`
-- UI mode: `npm run test:ui`
-- Report: `npm run report`
+## 🏗️ Framework Architecture
 
-## Notes
-- Base URL is set in `src/main/config/config.ts`
-- Pages/config under `src/main/*`; tests/helpers/data under `src/test/*`
+### Page Object Model (POM)
+
+This framework implements the Page Object Model pattern with TypeScript for type safety and maintainability:
+
+#### **BasePage Implementation - Line by Line**
+
+```typescript
+// Line 1: Import Playwright types
+import { Page } from '@playwright/test';
+```
+- **`Page`** - Playwright's page interface for browser tab interactions
+- **Purpose:** Type safety for all page methods
+
+```typescript
+// Line 3-4: Abstract class declaration
+class BasePage {
+    protected page: Page;
+```
+- **`class BasePage`** - Base template for all page objects
+- **`protected page: Page`** - Instance variable accessible to child classes
+- **Why protected?** Child classes need direct access for complex operations
+
+```typescript
+// Line 6-8: Constructor
+    constructor(page: Page) {
+        this.page = page;
+    }
+```
+- **`constructor(page: Page)`** - Receives Playwright page instance
+- **`this.page = page`** - Stores reference for use in all methods
+- **Flow:** Test creates `HomePage(page)` → constructor stores page → methods can use it
+
+```typescript
+// Line 10-12: Navigation method
+    async navigate(path: string = '/'): Promise<void> {
+        await this.page.goto(path);
+    }
+```
+- **`async`** - Asynchronous operation (waits for navigation)
+- **`path: string = '/'`** - Optional parameter with default value
+- **`Promise<void>`** - Returns promise (TypeScript best practice)
+- **`await this.page.goto(path)`** - Navigates to URL (baseURL + path)
+
+```typescript
+// Line 14-16: Get page title
+    async getTitle(): Promise<string> {
+        return this.page.title();
+    }
+```
+- **`Promise<string>`** - Returns title as string
+- **Purpose:** Verify correct page loaded
+
+**Benefits:**
+- ✅ **Type Safety** - TypeScript catches errors at compile time
+- ✅ **Reusability** - All pages inherit common methods
+- ✅ **Maintainability** - Change once, applies to all pages
+- ✅ **Clean Tests** - Simple API: `homePage.navigate()`
+
+---
+
+#### **HomePage Example - Typed Locators**
+
+```typescript
+import { Locator, Page } from '@playwright/test';
+import BasePage from './BasePage';
+
+class HomePage extends BasePage {
+    // Typed locators - Playwright's Locator interface
+    private nameInput: Locator;
+    private emailInput: Locator;
+    private submitButton: Locator;
+
+    constructor(page: Page) {
+        super(page); // Call BasePage constructor
+        
+        // Initialize locators
+        this.nameInput = page.locator('#name');
+        this.emailInput = page.locator('#email');
+        this.submitButton = page.locator('button[type="submit"]');
+    }
+
+    // Typed methods
+    async fillName(name: string): Promise<void> {
+        await this.nameInput.fill(name);
+    }
+
+    async fillEmail(email: string): Promise<void> {
+        await this.emailInput.fill(email);
+    }
+
+    async submitForm(): Promise<void> {
+        await this.submitButton.click();
+    }
+}
+
+export default HomePage;
+```
+
+**Key TypeScript Features:**
+- **`private`** - Locators encapsulated, not exposed to tests
+- **`Locator`** - Playwright's typed locator interface
+- **`async/await`** - All Playwright actions are asynchronous
+- **`Promise<void>`** - Explicit return types
+- **`export default`** - ES6 module export
+
+---
+
+### Alert Handling Pattern
+
+Playwright's dialog handling is event-based:
+
+```typescript
+test('should handle simple alert', async () => {
+    // Line 1: Register dialog listener BEFORE triggering
+    page.once('dialog', async dialog => {
+        // Line 2: Verify dialog type
+        expect(dialog.type()).toBe('alert');
+        
+        // Line 3: Get message
+        expect(dialog.message()).toBeTruthy();
+        
+        // Line 4: Accept dialog
+        await dialog.accept();
+    });
+
+    // Line 5: Trigger the alert
+    await alertsPage.clickSimpleAlert();
+    
+    // Line 6: Wait for dialog to be handled
+    await page.waitForTimeout(500);
+});
+```
+
+**Line-by-Line Breakdown:**
+
+1. **`page.once('dialog', async dialog => {...})`**
+   - **`once`** - Listen for ONE dialog event (auto-removes listener after)
+   - **`'dialog'`** - Event name for JavaScript dialogs (alert/confirm/prompt)
+   - **`async dialog => {...}`** - Async callback receives dialog object
+   - **Why before click?** Dialog blocks execution, listener must be ready
+
+2. **`expect(dialog.type()).toBe('alert')`**
+   - **`dialog.type()`** - Returns 'alert', 'confirm', or 'prompt'
+   - **Purpose:** Verify correct dialog appeared
+
+3. **`expect(dialog.message()).toBeTruthy()`**
+   - **`dialog.message()`** - Gets dialog text
+   - **`toBeTruthy()`** - Verifies message is not empty
+
+4. **`await dialog.accept()`**
+   - **`accept()`** - Clicks OK button
+   - **Alternative:** `dialog.dismiss()` for Cancel
+   - **Must await:** Dialog handling is async
+
+5. **`await alertsPage.clickSimpleAlert()`**
+   - **After listener:** Now safe to trigger dialog
+   - **Listener catches it:** Dialog handled automatically
+
+6. **`await page.waitForTimeout(500)`**
+   - **Purpose:** Ensure dialog processing complete
+   - **Note:** In production, use explicit wait for element state
+
+**Prompt Dialog with Input:**
+
+```typescript
+page.once('dialog', async dialog => {
+    expect(dialog.type()).toBe('prompt');
+    // Accept WITH text input
+    await dialog.accept('Harry Potter');
+});
+```
+- **`accept('Harry Potter')`** - Passes text to prompt input
+
+**Confirmation Dialog - Dismiss:**
+
+```typescript
+page.once('dialog', async dialog => {
+    expect(dialog.type()).toBe('confirm');
+    // Click Cancel button
+    await dialog.dismiss();
+});
+```
+
+---
+
+### Test Data Management
+
+Centralized test data with TypeScript types:
+
+```typescript
+// Define data structure
+type UserData = {
+    name: string;
+    email: string;
+    phone: string;
+    // ... more fields
+};
+
+class TestData {
+    // Typed return value
+    static getUserData(): UserData {
+        return {
+            name: 'John Doe',
+            email: 'john.doe@example.com',
+            phone: '1234567890',
+            // ... more fields
+        };
+    }
+}
+```
+
+**Usage in Tests:**
+
+```typescript
+test('should fill form', async () => {
+    const userData = TestData.getUserData();
+    
+    await homePage.fillName(userData.name);
+    await homePage.fillEmail(userData.email);
+    // TypeScript autocomplete works!
+});
+```
+
+**Benefits:**
+- ✅ **Type Safety** - Typos caught at compile time
+- ✅ **Autocomplete** - IDE suggests available fields
+- ✅ **Centralized** - Update once, applies everywhere
+- ✅ **Reusable** - Multiple tests share same data
+
+---
+
+### Helper Utilities
+
+Static helper methods for common operations:
+
+```typescript
+class Helper {
+    // Screenshot with timestamp
+    static async takeScreenshot(page: Page, name: string): Promise<void> {
+        const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+        await page.screenshot({
+            path: `./screenshots/${name}-${timestamp}.png`,
+            fullPage: true
+        });
+    }
+
+    // Random data generators
+    static getRandomString(length: number = 8): string {
+        return Math.random().toString(36).substring(2, length + 2);
+    }
+
+    static getRandomEmail(): string {
+        return `test.${this.getRandomString()}@example.com`;
+    }
+}
+```
+
+**Key Patterns:**
+- **`static`** - No instance needed: `Helper.getRandomEmail()`
+- **Default parameters** - `length: number = 8`
+- **Type annotations** - All parameters and returns typed
+- **Timestamp** - `new Date().toISOString()` for unique filenames
+
+---
+
+## 📝 Configuration
+
+### Playwright Config - Line by Line
+
+```typescript
+import { defineConfig, devices } from '@playwright/test';
+import config from './src/main/config/config';
+
+export default defineConfig({
+  testDir: './src/test/specs',
+  timeout: config.timeouts.defaultTimeout,
+  expect: {
+    timeout: config.timeouts.shortTimeout,
+  },
+  reporter: 'html',
+  use: {
+    baseURL: config.urls.baseUrl,
+    trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
+    viewport: config.viewports.desktop,
+  },
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
+    },
+  ],
+});
+```
+
+**Configuration Breakdown:**
+
+- **`testDir`** - Where to find test files
+- **`timeout`** - Test timeout (30 seconds default)
+- **`expect.timeout`** - Assertion timeout (5 seconds)
+- **`baseURL`** - Prepended to all `page.goto('/')` calls
+- **`trace`** - Record trace on first retry (debugging)
+- **`screenshot`** - Auto-capture on failure
+- **`viewport`** - Browser window size
+- **`projects`** - Run tests in multiple browsers
+
+**Centralized Config Object:**
+
+```typescript
+const config = {
+    timeouts: {
+        defaultTimeout: 30000,
+        shortTimeout: 5000,
+        longTimeout: 60000,
+    },
+    viewports: {
+        desktop: { width: 1920, height: 1080 },
+        tablet: { width: 768, height: 1024 },
+        mobile: { width: 375, height: 812 },
+    },
+    urls: {
+        baseUrl: 'https://testautomationpractice.blogspot.com',
+    },
+};
+
+export default config;
+```
+
+---
+
+## 🧪 Test Examples
+
+### Form Test Structure
+
+```typescript
+test.describe('Form Automation Tests', () => {
+    let homePage: HomePage;
+    let page: Page;
+    let browser: Browser;
+
+    test.beforeEach(async ({ page: testPage, browser: testBrowser }) => {
+        page = testPage;
+        browser = testBrowser;
+        homePage = new HomePage(page);
+        await homePage.navigate();
+    });
+
+    test.afterAll(async () => {
+        if (browser) {
+            await browser.close();
+        }
+    });
+
+    test.afterEach(async () => {
+        if (page) {
+            await Helper.takeScreenshot(page, 'form-test');
+            await page.close();
+        }
+    });
+
+    test('should fill and submit form', async () => {
+        const userData = TestData.getUserData();
+        
+        await homePage.fillName(userData.name);
+        await homePage.fillEmail(userData.email);
+        await homePage.submitForm();
+    });
+});
+```
+
+**Test Lifecycle:**
+
+1. **`beforeEach`** - Runs before every test
+   - Fresh page for each test
+   - Navigate to starting point
+   - Initialize page objects
+
+2. **`afterEach`** - Runs after every test
+   - Take screenshot
+   - Close page
+
+3. **`afterAll`** - Runs once after all tests
+   - Close browser
+
+---
+
+### Window & Tab Handling
+
+```typescript
+test('should open new tab', async ({ context }) => {
+    // Listen for new page event
+    const pagePromise = context.waitForEvent('page');
+    
+    // Trigger new tab
+    await alertsPage.clickNewTab();
+    
+    // Get the new page
+    const newPage = await pagePromise;
+    await newPage.waitForLoadState();
+    
+    // Interact with new tab
+    expect(newPage.url()).toBeTruthy();
+    
+    // Close it
+    await newPage.close();
+});
+```
+
+**Key Concepts:**
+- **`context`** - Browser context (manages multiple pages)
+- **`waitForEvent('page')`** - Promise resolves when new page opens
+- **Set up before trigger** - Like dialog handling
+- **`newPage`** - Separate Page object for new tab
+
+---
+
+## Commands
+
+### Run Tests
+```bash
+# All tests headless
+npm test
+
+# All tests with browser UI
+npm run test:headed
+
+# Interactive UI mode
+npm run test:ui
+
+# Specific test file
+npx playwright test alerts.spec.ts
+
+# Specific test file headed
+npx playwright test alerts.spec.ts --headed
+
+# Show HTML report
+npm run report
+```
+
+### Development
+```bash
+# Install dependencies
+npm install
+
+# Install Playwright browsers
+npx playwright install
+
+# Run with debugging
+npx playwright test --debug
+```
+
+---
+
+## 🛠️ Technologies Used
+
+- **Playwright 1.39+** - Modern browser automation
+- **TypeScript 5.3+** - Type-safe JavaScript
+- **Node.js 25+** - Runtime environment
+- **Page Object Model** - Design pattern
+- **ES6 Modules** - Import/export syntax
+- **Async/Await** - Asynchronous operations
+
+---
+
+## 📚 Key Takeaways
+
+### TypeScript Benefits
+- **Compile-time errors** - Catch typos before running tests
+- **IntelliSense** - IDE autocomplete for methods/properties
+- **Refactoring** - Safe renames across codebase
+- **Documentation** - Types serve as inline docs
+
+### Playwright Advantages
+- **Auto-wait** - Smart waiting for elements
+- **Multiple browsers** - Test in Chrome, Firefox, Safari
+- **Modern APIs** - Clean, intuitive syntax
+- **Fast execution** - Parallel test running
+- **DevTools integration** - Debug with browser tools
+
+### Framework Features
+- **Maven-style structure** - Separates main/test code
+- **Centralized config** - Easy environment management
+- **Reusable components** - Page objects, helpers, data
+- **Type safety** - TypeScript everywhere
+- **Screenshot capture** - Automatic on failure or manual
+- **Multiple browsers** - Cross-browser testing
+
+---
+
+## 🤝 Contributing
+
+### Adding New Page Objects
+
+1. Create in `src/main/pages/`
+2. Extend `BasePage`
+3. Define typed locators
+4. Add typed methods
+5. Export as default
+
+### Adding New Tests
+
+1. Create in `src/test/specs/`
+2. Import page objects
+3. Use `test.describe()` for grouping
+4. Add `beforeEach` for setup
+5. Write individual test cases
+6. Add `afterEach` for cleanup
+
+---
+
+## 📖 Additional Resources
+
+- [Playwright Documentation](https://playwright.dev)
+- [TypeScript Handbook](https://www.typescriptlang.org/docs/)
+- [Page Object Model Pattern](https://playwright.dev/docs/pom)
