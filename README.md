@@ -8,12 +8,14 @@ End-to-end test automation framework using Playwright + TypeScript, structured w
   - [Page Object Model (POM)](#page-object-model-pom)
   - [BasePage Implementation](#basepage-implementation---line-by-line)
   - [Alert Handling Pattern](#alert-handling-pattern)
+    - [Wait Utilities](#wait-utilities)
   - [Test Data Management](#test-data-management)
   - [Helper Utilities](#helper-utilities)
 - [Configuration](#-configuration)
 - [Commands](#commands)
 - [Test Examples](#-test-examples)
 - [Technologies](#-technologies-used)
+- [Selenium vs Playwright Syntax](#selenium-vs-playwright-syntax)
 
 ## Structure
 
@@ -32,7 +34,8 @@ playwright-javascript/
 │       │   ├── form.spec.ts
 │       │   └── alerts.spec.ts
 │       ├── utils/        # Shared helpers
-│       │   └── Helper.ts
+│       │   ├── Helper.ts
+│       │   └── Waits.ts
 │       └── data/         # Test data models & factories
 │           └── TestData.ts
 ├── screenshots/          # Saved screenshots (gitignored)
@@ -157,23 +160,21 @@ Playwright's dialog handling is event-based:
 
 ```typescript
 test('should handle simple alert', async () => {
-    // Line 1: Register dialog listener BEFORE triggering
+    let handled = false;
+
+    // 1) Register dialog listener BEFORE triggering
     page.once('dialog', async dialog => {
-        // Line 2: Verify dialog type
         expect(dialog.type()).toBe('alert');
-        
-        // Line 3: Get message
         expect(dialog.message()).toBeTruthy();
-        
-        // Line 4: Accept dialog
         await dialog.accept();
+        handled = true;
     });
 
-    // Line 5: Trigger the alert
+    // 2) Trigger the alert
     await alertsPage.clickSimpleAlert();
     
-    // Line 6: Wait for dialog to be handled
-    await page.waitForTimeout(500);
+    // 3) Explicit wait instead of fixed sleep
+    await Waits.waitForCondition(() => handled, Waits.short);
 });
 ```
 
@@ -226,6 +227,28 @@ page.once('dialog', async dialog => {
     await dialog.dismiss();
 });
 ```
+
+
+### Wait Utilities
+
+Centralized explicit waits (no sleeps) via `src/test/utils/Waits.ts`:
+
+```typescript
+// Presets
+Waits.short;  // { timeout: 2000, interval: 100 }
+Waits.medium; // { timeout: 3000, interval: 100 }
+Waits.long;   // { timeout: 4000, interval: 200 }
+
+// Boolean conditions
+await Waits.waitForCondition(() => someFlag, Waits.short);
+
+// Element state helpers
+await Waits.waitForVisible(page.locator('#name'));
+await Waits.waitForEnabled(page.getByRole('button', { name: /submit/i }));
+await Waits.waitForVisibleAndEnabled(page.locator('#save'));
+```
+
+**Why:** removes hardcoded sleeps, keeps timing consistent, and documents intent at call site.
 
 ---
 
@@ -519,6 +542,16 @@ npx playwright test --debug
 - **Page Object Model** - Design pattern
 - **ES6 Modules** - Import/export syntax
 - **Async/Await** - Asynchronous operations
+
+---
+
+## Selenium vs Playwright Syntax
+
+- **Locators**: Selenium `driver.findElement(By.id("name"))` vs Playwright `page.locator('#name')` with retry-ability built in.
+- **Waits**: Selenium often uses `WebDriverWait(driver, 10).until(...)`; Playwright auto-waits plus explicit helpers like `await locator.waitFor()` or `await Waits.waitForCondition(..., Waits.short)`.
+- **Dialogs**: Selenium `driver.switchTo().alert().accept()` after the alert appears; Playwright pre-registers `page.once('dialog', handler)` before triggering.
+- **New Tabs/Windows**: Selenium `driver.getWindowHandles()` and `switchTo().window(handle)`; Playwright `const newPage = await context.waitForEvent('page')` with first-class `Page` objects.
+- **Assertions**: Selenium typically pairs with TestNG/JUnit assertions; Playwright ships `expect(locator).toBeVisible()` and `expect(page).toHaveURL()` directly in `@playwright/test`.
 
 ---
 
