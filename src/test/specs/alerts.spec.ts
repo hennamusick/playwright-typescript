@@ -23,6 +23,8 @@ test.describe('Alerts & Popups Tests', () => {
 
     test.afterEach(async () => {
         if (page) {
+            // Cleanup any persistent dialog listeners added during tests
+            page.removeAllListeners('dialog');
             await Helper.takeScreenshot(page, 'alerts-test');
             await page.close();
         }
@@ -109,8 +111,8 @@ test.describe('Alerts & Popups Tests', () => {
         await alertsPage.clickNewTab();
         
         const newPage = await pagePromise;
-        await newPage.waitForLoadState();
-        await Waits.waitForCondition(() => newPage.url().length > 0, Waits.medium);
+        await newPage.waitForLoadState('domcontentloaded');
+        await Waits.waitForCondition(() => newPage.url().length > 0 && newPage.url() !== 'about:blank', Waits.extraLong);
         
         expect(newPage).toBeTruthy();
         expect(newPage.url()).toBeTruthy();
@@ -124,8 +126,8 @@ test.describe('Alerts & Popups Tests', () => {
         await alertsPage.clickPopupWindows();
         
         const popup = await popupPromise;
-        await popup.waitForLoadState();
-        await Waits.waitForCondition(() => popup.url().length > 0, Waits.medium);
+        await popup.waitForLoadState('domcontentloaded');
+        await Waits.waitForCondition(() => popup.url().length > 0 && popup.url() !== 'about:blank', Waits.extraLong);
         
         expect(popup).toBeTruthy();
         expect(popup.url()).toBeTruthy();

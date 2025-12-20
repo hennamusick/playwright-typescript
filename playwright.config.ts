@@ -7,9 +7,10 @@ export default defineConfig({
   expect: {
     timeout: config.timeouts.shortTimeout,
   },
-  reporter: 'html',
+  reporter: [['html', { open: 'never' }]],
   use: {
     baseURL: config.urls.baseUrl,
+    headless: process.env.HEADED !== 'true',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     viewport: config.viewports.desktop,

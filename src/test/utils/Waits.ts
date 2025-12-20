@@ -10,6 +10,7 @@ class Waits {
     static readonly short: Readonly<FluentWaitOptions> = { timeout: 2000, interval: 100 };
     static readonly medium: Readonly<FluentWaitOptions> = { timeout: 3000, interval: 100 };
     static readonly long: Readonly<FluentWaitOptions> = { timeout: 4000, interval: 200 };
+    static readonly extraLong: Readonly<FluentWaitOptions> = { timeout: 8000, interval: 200 };
 
     static async waitForVisible(locator: Locator, timeout: number = 5000): Promise<Locator> {
         await locator.waitFor({ state: 'visible', timeout });

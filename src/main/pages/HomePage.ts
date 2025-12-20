@@ -21,8 +21,10 @@ class HomePage extends BasePage {
         this.addressTextArea = page.locator('#textarea');
         this.maleRadio = page.locator('#male');
         this.femaleRadio = page.locator('#female');
-        // Narrow to the contact form submit to avoid other upload buttons on the page
-        this.submitButton = page.getByRole('button', { name: /^submit$/i });
+        // Narrow to the contact form: select submit inside the form that contains the name/email/phone fields
+        this.submitButton = page.locator(
+            'form:has(#name):has(#email):has(#phone) >> :is(button[type="submit"], input[type="submit"], button:has-text("Submit"))'
+        );
         this.countryDropdown = page.locator('#country');
         this.colorDropdown = page.locator('#colors');
         this.datePickerInput = page.locator('#datepicker');
@@ -104,6 +106,10 @@ class HomePage extends BasePage {
 
     async submitForm(): Promise<void> {
         await this.submitButton.click();
+    }
+
+    getSubmitButton(): Locator {
+        return this.submitButton;
     }
 }
 

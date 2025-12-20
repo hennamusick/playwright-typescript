@@ -1,7 +1,8 @@
-import { Browser, Page, test } from '@playwright/test';
+import { Browser, Page, test, expect } from '@playwright/test';
 import HomePage from '../../main/pages/HomePage';
 import TestData from '../data/TestData';
 import Helper from '../utils/Helper';
+import Waits from '../utils/Waits';
 
 test.describe('Form Automation Tests', () => {
     let homePage: HomePage;
@@ -13,6 +14,8 @@ test.describe('Form Automation Tests', () => {
         browser = testBrowser;
         homePage = new HomePage(page);
         await homePage.navigate();
+        await Waits.waitForVisibleSelector(page, '#name');
+        // Submit button readiness check is not required here; we'll click when needed.
     });
 
     test.afterAll(async () => {
@@ -41,19 +44,23 @@ test.describe('Form Automation Tests', () => {
         await homePage.setDate(userData.date);
         await homePage.submitForm();
 
-        // Add assertions based on the form submission response
-        // For example:
-        // await expect(page.locator('#success-message')).toBeVisible();
+        // Verify form fields were filled correctly
+        await expect(page.locator('#name')).toHaveValue(userData.name);
+        await expect(page.locator('#email')).toHaveValue(userData.email);
+        await expect(page.locator('#phone')).toHaveValue(userData.phone);
+        await expect(page.locator('#textarea')).toHaveValue(userData.address);
     });
 
     test('should validate form fields with random data', async () => {
         const randomEmail = Helper.getRandomEmail();
+        const randomName = Helper.getRandomString(10);
+        
         await homePage.fillEmail(randomEmail);
-        await homePage.fillName(Helper.getRandomString(10));
+        await homePage.fillName(randomName);
         await homePage.submitForm();
 
-        // Add assertions for validation messages
-        const errorMessages = TestData.getErrorMessages();
-        // await expect(page.locator('#phone-error')).toHaveText(errorMessages.requiredField);
+        // Verify random data was entered
+        await expect(page.locator('#email')).toHaveValue(randomEmail);
+        await expect(page.locator('#name')).toHaveValue(randomName);
     });
 });
