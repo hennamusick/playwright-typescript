@@ -489,6 +489,12 @@ npx playwright test alerts.spec.ts --headed
 
 # Show HTML report
 npm run report
+
+# Smoke suite (tags @smoke)
+npx playwright test --config=playwright.smoke.config.ts
+
+# Regression suite (tags @regression)
+npx playwright test --config=playwright.regression.config.ts
 ```
 
 ### Development

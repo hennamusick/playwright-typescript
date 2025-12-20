@@ -27,7 +27,7 @@ test.describe('Alerts & Popups Tests', () => {
         }
     });
 
-    test('should handle simple alert', async () => {
+    test('@smoke @regression @p1 should handle simple alert', async () => {
         // Setup dialog listener before triggering the alert
         page.once('dialog', async dialog => {
             expect(dialog.type()).toBe('alert');
@@ -41,7 +41,7 @@ test.describe('Alerts & Popups Tests', () => {
         await page.waitForTimeout(500);
     });
 
-    test('should accept confirmation alert', async () => {
+    test('@smoke @regression @p1 should accept confirmation alert', async () => {
         let dialogMessage = '';
         
         page.once('dialog', async dialog => {
@@ -57,7 +57,7 @@ test.describe('Alerts & Popups Tests', () => {
         expect(dialogMessage).toBeTruthy();
     });
 
-    test('should dismiss confirmation alert', async () => {
+    test('@regression @p2 should dismiss confirmation alert', async () => {
         let dialogMessage = '';
         
         page.once('dialog', async dialog => {
@@ -73,7 +73,7 @@ test.describe('Alerts & Popups Tests', () => {
         expect(dialogMessage).toBeTruthy();
     });
 
-    test('should handle prompt alert with text input', async () => {
+    test('@regression @p2 should handle prompt alert with text input', async () => {
         const inputText = 'Harry Potter';
         
         page.once('dialog', async dialog => {
@@ -95,7 +95,7 @@ test.describe('Alerts & Popups Tests', () => {
         expect(resultText).toContain('Harry Potter');
     });
 
-    test('should dismiss prompt alert', async () => {
+    test('@regression @p3 should dismiss prompt alert', async () => {
         page.once('dialog', async dialog => {
             expect(dialog.type()).toBe('prompt');
             await dialog.dismiss();
@@ -107,7 +107,7 @@ test.describe('Alerts & Popups Tests', () => {
         await page.waitForTimeout(500);
     });
 
-    test('should open new tab', async ({ context }) => {
+    test('@smoke @regression @p2 should open new tab', async ({ context }) => {
         // Listen for new page (tab) to open
         const pagePromise = context.waitForEvent('page');
         
@@ -124,7 +124,7 @@ test.describe('Alerts & Popups Tests', () => {
         await newPage.close();
     });
 
-    test('should open popup window', async ({ context }) => {
+    test('@regression @p3 should open popup window', async ({ context }) => {
         // Listen for new popup window to open
         const popupPromise = context.waitForEvent('page');
         
@@ -141,7 +141,7 @@ test.describe('Alerts & Popups Tests', () => {
         await popup.close();
     });
 
-    test('should handle multiple alerts in sequence', async () => {
+    test('@regression @p3 should handle multiple alerts in sequence', async () => {
         // Handle simple alert
         page.once('dialog', async dialog => {
             await dialog.accept();
@@ -164,7 +164,7 @@ test.describe('Alerts & Popups Tests', () => {
         await page.waitForTimeout(500);
     });
 
-    test('should verify alert dialog types', async () => {
+    test('@regression @p3 should verify alert dialog types', async () => {
         const dialogTypes: string[] = [];
 
         // Collect dialog types
