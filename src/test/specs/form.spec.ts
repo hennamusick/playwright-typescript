@@ -1,12 +1,12 @@
-const { test, expect } = require('@playwright/test');
-const HomePage = require('../../pages/HomePage');
-const TestData = require('../data/TestData');
-const Helper = require('../utils/Helper');
+import { Browser, Page, test } from '@playwright/test';
+import HomePage from '../../main/pages/HomePage';
+import TestData from '../data/TestData';
+import Helper from '../utils/Helper';
 
 test.describe('Form Automation Tests', () => {
-    let homePage;
-    let page;
-    let browser;
+    let homePage: HomePage;
+    let page: Page;
+    let browser: Browser;
 
     test.beforeEach(async ({ page: testPage, browser: testBrowser }) => {
         page = testPage;
@@ -30,7 +30,7 @@ test.describe('Form Automation Tests', () => {
 
     test('should fill and submit the form with valid data', async () => {
         const userData = TestData.getUserData();
-        
+
         await homePage.fillName(userData.name);
         await homePage.fillEmail(userData.email);
         await homePage.fillPhone(userData.phone);
@@ -40,7 +40,7 @@ test.describe('Form Automation Tests', () => {
         await homePage.selectColor(userData.color);
         await homePage.setDate(userData.date);
         await homePage.submitForm();
-        
+
         // Add assertions based on the form submission response
         // For example:
         // await expect(page.locator('#success-message')).toBeVisible();
@@ -51,7 +51,7 @@ test.describe('Form Automation Tests', () => {
         await homePage.fillEmail(randomEmail);
         await homePage.fillName(Helper.getRandomString(10));
         await homePage.submitForm();
-        
+
         // Add assertions for validation messages
         const errorMessages = TestData.getErrorMessages();
         // await expect(page.locator('#phone-error')).toHaveText(errorMessages.requiredField);

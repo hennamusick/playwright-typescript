@@ -1,5 +1,22 @@
+type UserData = {
+    name: string;
+    email: string;
+    phone: string;
+    address: string;
+    gender: string;
+    country: string;
+    color: string;
+    date: string;
+};
+
+type ErrorMessages = {
+    requiredField: string;
+    invalidEmail: string;
+    invalidPhone: string;
+};
+
 class TestData {
-    static getUserData() {
+    static getUserData(): UserData {
         return {
             name: 'John Doe',
             email: 'john.doe@example.com',
@@ -12,7 +29,7 @@ class TestData {
         };
     }
 
-    static getErrorMessages() {
+    static getErrorMessages(): ErrorMessages {
         return {
             requiredField: 'This field is required',
             invalidEmail: 'Please enter a valid email address',
@@ -21,4 +38,4 @@ class TestData {
     }
 }
 
-module.exports = TestData;
+export default TestData;
