@@ -555,6 +555,83 @@ npx playwright test --debug
 
 ---
 
+## 🚀 Why Playwright Over Selenium?
+
+### 1. **Auto-Waiting & Smart Retries**
+- **Playwright**: Built-in auto-wait for actionability (visible, stable, enabled) before every action. No explicit waits needed for most cases.
+- **Selenium**: Requires manual `WebDriverWait` or implicit waits; prone to flaky tests from timing issues.
+
+### 2. **Modern Architecture**
+- **Playwright**: Uses WebSocket protocol for direct browser communication, enabling faster and more reliable automation.
+- **Selenium**: Relies on WebDriver protocol with JSON wire protocol overhead, adding latency.
+
+### 3. **Cross-Browser Support**
+- **Playwright**: Single API for Chromium, Firefox, and WebKit (Safari). True browser engines, not emulation.
+- **Selenium**: Supports multiple browsers but requires separate driver executables and version management.
+
+### 4. **Network Interception & Mocking**
+- **Playwright**: Built-in network interception, request/response manipulation, and API mocking without external tools.
+- **Selenium**: Requires third-party proxies (BrowserMob, Browsermob-proxy) for network control.
+
+### 5. **Parallel Execution**
+- **Playwright**: Native parallel test execution out of the box with worker threads and isolated browser contexts.
+- **Selenium Grid**: Requires complex Grid setup for parallel execution across machines.
+
+### 6. **Browser Context Isolation**
+- **Playwright**: Lightweight browser contexts (isolated sessions) without launching new browser instances.
+- **Selenium**: Each session requires a full browser instance, consuming more resources.
+
+### 7. **Built-in Test Runner**
+- **Playwright**: Includes `@playwright/test` with fixtures, assertions, screenshots, videos, and HTML reports.
+- **Selenium**: No built-in runner; requires TestNG, JUnit, Mocha, or similar frameworks.
+
+### 8. **Auto-Screenshots & Videos**
+- **Playwright**: Automatic failure screenshots, video recording, and trace files with timeline viewer.
+- **Selenium**: Manual screenshot capture with custom code; no built-in video recording.
+
+### 9. **Actionability Checks**
+- **Playwright**: Automatically checks if element is attached, visible, stable, enabled, and not obscured before actions.
+- **Selenium**: Only checks element presence; developers must manually verify visibility and clickability.
+
+### 10. **Developer Experience**
+- **Playwright**: Modern TypeScript/JavaScript async/await syntax, excellent IDE support, codegen tool, inspector, and trace viewer.
+- **Selenium**: Older API patterns, requires more boilerplate, limited debugging tools.
+
+### 11. **Mobile & Responsive Testing**
+- **Playwright**: Built-in device emulation with viewport sizes, user agents, touch events, and geolocation.
+- **Selenium**: Requires additional configuration for responsive testing; no native mobile emulation.
+
+### 12. **Shadow DOM & iFrames**
+- **Playwright**: Seamless interaction with shadow DOM and iframes without explicit context switching.
+- **Selenium**: Requires `switchTo().frame()` and complex selectors for shadow DOM piercing.
+
+### Performance Comparison
+
+| Feature | Selenium | Playwright |
+|---------|----------|------------|
+| Test execution speed | Slower | **2-3x faster** |
+| Browser launch time | ~3-5s | **~1-2s** |
+| Auto-wait | ❌ Manual | ✅ Built-in |
+| Network mocking | ❌ External tools | ✅ Native |
+| Parallel execution | ❌ Requires Grid | ✅ Out of box |
+| Video recording | ❌ Manual | ✅ Automatic |
+| Browser context isolation | ❌ | ✅ |
+
+### When to Use Selenium
+- Legacy projects with existing Selenium infrastructure
+- Need for Java/C#/Ruby/Python ecosystems with mature Selenium bindings
+- Testing older browser versions (IE11, legacy Firefox)
+- Large distributed testing across physical devices
+
+### When to Use Playwright
+- New projects or greenfield automation
+- Modern web applications with SPAs (React, Angular, Vue)
+- Need for fast, reliable tests with minimal flakiness
+- API testing combined with browser automation
+- Rich debugging and tracing requirements
+
+---
+
 ## 📚 Key Takeaways
 
 ### TypeScript Benefits
