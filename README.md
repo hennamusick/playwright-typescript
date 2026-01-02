@@ -3,19 +3,71 @@
 End-to-end test automation framework using Playwright + TypeScript, structured with a Maven-style layout inspired by `selenium-java-maven`.
 
 ## 📋 Table of Contents
+- [Quickstart](#quickstart)
+- [Overview](#overview)
+- [How We Test](#how-we-test)
+- [Contribution and Branching](#contribution-and-branching)
+- [Troubleshooting](#troubleshooting)
 - [Project Structure](#structure)
 - [Framework Architecture](#-framework-architecture)
-  - [Page Object Model (POM)](#page-object-model-pom)
-  - [BasePage Implementation](#basepage-implementation---line-by-line)
-  - [Alert Handling Pattern](#alert-handling-pattern)
-    - [Wait Utilities](#wait-utilities)
-  - [Test Data Management](#test-data-management)
-  - [Helper Utilities](#helper-utilities)
+    - [Page Object Model (POM)](#page-object-model-pom)
+    - [BasePage Implementation](#basepage-implementation---line-by-line)
+    - [Alert Handling Pattern](#alert-handling-pattern)
+        - [Wait Utilities](#wait-utilities)
+    - [Test Data Management](#test-data-management)
+    - [Helper Utilities](#helper-utilities)
 - [Configuration](#-configuration)
 - [Commands](#commands)
 - [Test Examples](#-test-examples)
 - [Technologies](#-technologies-used)
 - [Selenium vs Playwright Syntax](#selenium-vs-playwright-syntax)
+
+## Quickstart
+
+**Prerequisites:** Node.js 18+, npm, and Playwright browsers (`npx playwright install`).
+
+**Install and run:**
+
+```bash
+npm install
+npx playwright install
+npm test                    # headless
+npm run test:headed         # with browser UI
+npm run test:ui             # interactive UI mode
+```
+
+**Config touchpoints:** base URL, timeouts, and viewports live in `src/main/config/config.ts`; the root `playwright.config.ts` imports it.
+
+## Overview
+
+- Purpose: Playwright + TypeScript E2E with Maven-style `src/main` (pages/config) and `src/test` (specs/utils/data).
+- Page Objects: locators live only in `src/main/pages/`; all pages extend `BasePage`.
+- Helpers: waits in `src/test/utils/Waits.ts`; screenshots and random data in `src/test/utils/Helper.ts`.
+- Suites: form and alerts specs under `src/test/specs/`, tagged with `@smoke`/`@regression` and priority tags `@p1-@p3`.
+- Reports: HTML report via `npm run report`; traces on first retry enabled by default.
+
+## How We Test
+
+- Tags and selection: use `@smoke`, `@regression`, plus `@p1-@p3`; configs in `configs/` grep these.
+- Wait strategy: prefer `Waits.waitForVisible*` and `Waits.waitForCondition` presets (`short/medium/long/extraLong`) instead of `waitForTimeout`.
+- Locators: keep them inside page objects; favor `getByRole` and attribute selectors; reuse HomePage’s robust submit locator for multi-form pages.
+- Lifecycle: `beforeEach` builds page objects and navigates; `afterEach` captures screenshots and closes pages; alerts suite removes dialog listeners and closes browser in `afterAll`.
+- Artifacts: screenshots land in `screenshots/`; HTML report in `playwright-report/`; traces are recorded on first retry.
+
+## Contribution and Branching
+
+- Branch naming: `feature/<short-desc>` or `chore/<short-desc>`; keep changes scoped.
+- Structure: new pages extend `BasePage` and keep all locators inside `src/main/pages`; add shared helpers under `src/test/utils` rather than in specs.
+- Tests: tag appropriately (`@smoke`, `@regression`, `@p1-@p3`), use Waits helpers, and clean up pages/contexts in hooks.
+- Data: extend `src/test/data/TestData.ts` for new fixtures instead of hardcoding values in specs.
+- Checks: run `npm test` (or relevant filtered run) before opening a PR; include a brief note of scenarios covered.
+
+## Troubleshooting
+
+- Browsers missing: run `npx playwright install` if tests error about missing browsers.
+- Wrong base URL: adjust `urls.baseUrl` in `src/main/config/config.ts` instead of hardcoding in specs.
+- Flaky clicks: ensure locators live in page objects and use the wait helpers; avoid raw `page.waitForTimeout`.
+- Reports not opening: regenerate with `npm run report` after a test run; HTML lives in `playwright-report/`.
 
 ## Structure
 
@@ -238,6 +290,7 @@ Centralized explicit waits (no sleeps) via `src/test/utils/Waits.ts`:
 Waits.short;  // { timeout: 2000, interval: 100 }
 Waits.medium; // { timeout: 3000, interval: 100 }
 Waits.long;   // { timeout: 4000, interval: 200 }
+Waits.extraLong; // { timeout: 8000, interval: 200 }
 
 // Boolean conditions
 await Waits.waitForCondition(() => someFlag, Waits.short);
@@ -346,9 +399,10 @@ export default defineConfig({
   expect: {
     timeout: config.timeouts.shortTimeout,
   },
-  reporter: 'html',
+    reporter: [['html', { open: 'never' }]],
   use: {
-    baseURL: config.urls.baseUrl,
+        baseURL: config.urls.baseUrl,
+        headless: process.env.HEADED !== 'true',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     viewport: config.viewports.desktop,
@@ -459,6 +513,19 @@ test.describe('Form Automation Tests', () => {
 3. **`afterAll`** - Runs once after all tests
    - Close browser
 
+### Resource Cleanup Patterns
+- Close pages in `afterEach` to avoid leaked contexts and memory: see [src/test/specs/form.spec.ts](src/test/specs/form.spec.ts) and [src/test/specs/alerts.spec.ts](src/test/specs/alerts.spec.ts).
+- Capture screenshots in `afterEach` using `Helper.takeScreenshot(page, name)` before closing the page.
+- In alert tests, remove dialog listeners with `page.removeAllListeners('dialog')` in `afterEach` to prevent cross-test interference.
+- Close any newly opened tabs/popups after assertions (e.g., `newPage.close()` / `popup.close()`).
+- Close the browser in `afterAll` for suites that create long-lived contexts (see alerts suite).
+
+### Debugging & Tracing
+- Traces: Base config enables `trace: 'on-first-retry'` to capture traces on the first retry. Open traces with `npx playwright show-trace <path-to-trace.zip>`.
+- HTML report: Reporter is configured with `open: 'never'`; use `npm run report` to open the aggregated HTML report.
+- UI mode: Use `npm run test:ui` for interactive debugging (step through, inspect locators, re-run tests).
+- Debug run: `npx playwright test --debug` launches with inspector for deeper troubleshooting.
+
 ---
 
 ### Window & Tab Handling
@@ -505,10 +572,10 @@ npm run test:headed
 npm run test:ui
 
 # Specific test file
-npx playwright test alerts.spec.ts
+npx playwright test src/test/specs/alerts.spec.ts
 
 # Specific test file headed
-npx playwright test alerts.spec.ts --headed
+npx playwright test src/test/specs/alerts.spec.ts --headed
 
 # Show HTML report
 npm run report
@@ -519,6 +586,10 @@ npx playwright test --config=configs/playwright.smoke.config.ts
 # Regression suite (tags @regression)
 npx playwright test --config=configs/playwright.regression.config.ts
 ```
+
+### Suite Tagging
+- Tests use tags in titles (e.g., `@smoke`, `@regression`, priorities `@p1/@p2/@p3`).
+- The configs in `configs/` apply `grep` to select tests by tag.
 
 ### Development
 ```bash
@@ -538,7 +609,7 @@ npx playwright test --debug
 
 - **Playwright 1.39+** - Modern browser automation
 - **TypeScript 5.3+** - Type-safe JavaScript
-- **Node.js 25+** - Runtime environment
+- **Node.js 18+ (LTS)** - Runtime environment
 - **Page Object Model** - Design pattern
 - **ES6 Modules** - Import/export syntax
 - **Async/Await** - Asynchronous operations
