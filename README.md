@@ -16,6 +16,10 @@ End-to-end test automation framework using Playwright + TypeScript, structured w
         - [Wait Utilities](#wait-utilities)
     - [Test Data Management](#test-data-management)
     - [Helper Utilities](#helper-utilities)
+- [LLM + MCP Server Architecture](#-llm--mcp-server-architecture)
+    - [How It Works](#how-it-works)
+    - [Component Roles](#component-roles)
+    - [Interaction Flow](#interaction-flow)
 - [Configuration](#-configuration)
 - [Commands](#commands)
 - [Test Examples](#-test-examples)
@@ -382,6 +386,108 @@ class Helper {
 - **Default parameters** - `length: number = 8`
 - **Type annotations** - All parameters and returns typed
 - **Timestamp** - `new Date().toISOString()` for unique filenames
+
+---
+
+## 🤖 LLM + MCP Server Architecture
+
+This framework supports an AI-driven testing layer built on top of the existing Playwright infrastructure. An **LLM Client** (e.g., Claude, GPT-4) communicates with a **Model Context Protocol (MCP) Server** that exposes Playwright browser actions as callable tools, enabling the language model to autonomously navigate pages, identify functional flows, and generate or validate test scenarios.
+
+### How It Works
+
+```mermaid
+flowchart TD
+    subgraph TestLayer["🧪 Test Layer"]
+        SPEC[Test Specs\nform.spec.ts / alerts.spec.ts]
+        PO[Page Objects\nHomePage / AlertsPage]
+        TD[Test Data\nTestData.ts]
+        HLP[Helpers & Waits\nHelper.ts / Waits.ts]
+    end
+
+    subgraph AILayer["🤖 AI / LLM Layer"]
+        LC[LLM Client\ne.g. Claude / GPT-4]
+        MCP[MCP Server\n@playwright/mcp]
+    end
+
+    subgraph BrowserLayer["🌐 Browser Layer"]
+        PW[Playwright Engine\nChromium / Firefox / WebKit]
+        APP[Web Application\nTarget Under Test]
+    end
+
+    subgraph ConfigLayer["⚙️ Configuration"]
+        CFG[playwright.config.ts\n+ src/main/config/config.ts]
+    end
+
+    %% Traditional test flow
+    SPEC -->|uses| PO
+    SPEC -->|reads| TD
+    SPEC -->|uses| HLP
+    PO   -->|Playwright API calls| PW
+    CFG  -->|baseURL / timeouts / browsers| PW
+
+    %% AI-driven flow
+    LC   -->|"Tool calls\n(navigate, click, fill, snapshot)"| MCP
+    MCP  -->|"Browser actions\n(goto, locator.click, fill)"| PW
+    PW   -->|"Accessibility snapshot\n/ screenshots / DOM"| MCP
+    MCP  -->|"Structured results\n(page state, text, errors)"| LC
+
+    %% Shared browser target
+    PW   -->|controls| APP
+    APP  -->|responses / DOM events| PW
+```
+
+### Component Roles
+
+| Component | Role |
+|-----------|------|
+| **LLM Client** | Receives a high-level goal (e.g., "identify all form flows on the page") and issues step-by-step tool calls to the MCP server |
+| **MCP Server** | Translates LLM tool calls into Playwright API actions (navigate, click, fill, snapshot) and returns page state back to the LLM |
+| **Page Objects** (`src/main/pages/`) | Encapsulate locators and user-facing actions; reused by both human-written specs and LLM-generated steps |
+| **Test Specs** (`src/test/specs/`) | Traditional Playwright tests; can embed LLM-generated scenarios or run alongside AI-driven flows |
+| **Test Data** (`src/test/data/`) | Supplies typed fixtures to both human-written and AI-assisted tests |
+| **Helpers / Waits** (`src/test/utils/`) | Shared timing utilities and screenshot helpers consumed by all layers |
+| **Playwright Engine** | The actual browser automation layer — driven either by Page Objects or by MCP Server tool responses |
+| **Config** (`playwright.config.ts`) | Central configuration (base URL, timeouts, browsers) applied to every execution path |
+
+### Interaction Flow
+
+The sequence below shows how an AI-driven flow identifies functional flows on a page:
+
+```
+LLM Client                MCP Server              Playwright             Web App
+    │                         │                       │                     │
+    │── navigate("/") ────────>│                       │                     │
+    │                         │── page.goto("/") ────>│                     │
+    │                         │                       │── HTTP request ────>│
+    │                         │                       │<── HTML response ───│
+    │                         │<── accessibility ─────│                     │
+    │                         │    snapshot           │                     │
+    │<── page snapshot ───────│                       │                     │
+    │                         │                       │                     │
+    │  [LLM analyses snapshot,│                       │                     │
+    │   identifies form fields│                       │                     │
+    │   and buttons]          │                       │                     │
+    │                         │                       │                     │
+    │── fill("#name","John") ─>│                       │                     │
+    │                         │── locator.fill() ────>│                     │
+    │<── success ─────────────│                       │                     │
+    │                         │                       │                     │
+    │── click("submit") ──────>│                       │                     │
+    │                         │── locator.click() ───>│                     │
+    │                         │                       │── form submit ─────>│
+    │                         │                       │<── confirmation ────│
+    │                         │<── updated snapshot ──│                     │
+    │<── result snapshot ─────│                       │                     │
+    │                         │                       │                     │
+    │  [LLM validates result  │                       │                     │
+    │   and generates test    │                       │                     │
+    │   assertions]           │                       │                     │
+```
+
+**Key integration points:**
+- The MCP server exposes Playwright as a set of named tools (`navigate`, `click`, `fill`, `snapshot`, `screenshot`) that the LLM calls by name.
+- The LLM receives an **accessibility tree snapshot** (structured text representation of the DOM) after each action, allowing it to reason about page state without needing to interpret raw HTML.
+- Human-written specs in `src/test/specs/` and LLM-driven flows share the same Playwright browser context and configuration, so both benefit from the same cross-browser support, wait strategies, and artifact capture (screenshots, traces).
 
 ---
 
