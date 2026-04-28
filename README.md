@@ -16,6 +16,11 @@ End-to-end test automation framework using Playwright + TypeScript, structured w
         - [Wait Utilities](#wait-utilities)
     - [Test Data Management](#test-data-management)
     - [Helper Utilities](#helper-utilities)
+- [LLM + MCP Architecture](#-llm--mcp-architecture)
+    - [How It Works](#how-it-works)
+    - [MCPClient](#mcpclient)
+    - [LLMClient](#llmclient)
+    - [Flow Analysis](#flow-analysis)
 - [Configuration](#-configuration)
 - [Commands](#commands)
 - [Test Examples](#-test-examples)
@@ -84,10 +89,13 @@ playwright-javascript/
 │   └── test/
 │       ├── specs/        # Test files (suites/specs)
 │       │   ├── form.spec.ts
-│       │   └── alerts.spec.ts
+│       │   ├── alerts.spec.ts
+│       │   └── llm-flows.spec.ts   # LLM + MCP functional flow tests
 │       ├── utils/        # Shared helpers
 │       │   ├── Helper.ts
-│       │   └── Waits.ts
+│       │   ├── Waits.ts
+│       │   ├── MCPClient.ts        # MCP tool server (Playwright wrapper)
+│       │   └── LLMClient.ts        # LLM client (flow analysis engine)
 │       └── data/         # Test data models & factories
 │           └── TestData.ts
 ├── screenshots/          # Saved screenshots (gitignored)
@@ -382,6 +390,134 @@ class Helper {
 - **Default parameters** - `length: number = 8`
 - **Type annotations** - All parameters and returns typed
 - **Timestamp** - `new Date().toISOString()` for unique filenames
+
+---
+
+## 🤖 LLM + MCP Architecture
+
+This framework integrates an **LLM (Large Language Model) client** with an **MCP (Model Context Protocol) server** to automatically discover and validate functional flows on any web page, without hardcoding test scenarios.
+
+### How It Works
+
+```mermaid
+flowchart TD
+    A["🧪 Test Suite\n(llm-flows.spec.ts)"]:::test --> B["🤖 LLMClient\n(LLMClient.ts)"]:::llm
+    A --> C["🔌 MCPClient\n(MCPClient.ts)"]:::mcp
+
+    B -->|"calls MCP tools"| C
+    C -->|"Playwright actions"| D["🌐 Browser / Page\n(Playwright)"]:::browser
+    D -->|"DOM, title, text"| C
+    C -->|"PageStructure\nFormField[]\nInteractiveElement[]"| B
+
+    B -->|"FlowAnalysis"| A
+
+    subgraph MCP_Tools ["MCP Tools (exposed by MCPClient)"]
+        T1["get_page_structure"]
+        T2["get_form_fields"]
+        T3["get_interactive_elements"]
+        T4["get_page_text"]
+        T5["navigate_to_url"]
+    end
+
+    C --> MCP_Tools
+
+    subgraph Flows ["Identified Functional Flows"]
+        F1["📋 Form Submission Flow"]
+        F2["🔗 Page Navigation Flow"]
+        F3["🖱️ Button Interaction Flow"]
+        F4["✅ Input Validation Flow"]
+    end
+
+    B --> Flows
+    Flows --> A
+
+    classDef test fill:#4CAF50,color:#fff,stroke:#388E3C
+    classDef llm fill:#2196F3,color:#fff,stroke:#1565C0
+    classDef mcp fill:#FF9800,color:#fff,stroke:#E65100
+    classDef browser fill:#9C27B0,color:#fff,stroke:#6A1B9A
+```
+
+**Step-by-step data flow:**
+
+1. **Test suite** creates an `MCPClient` (wraps the live Playwright `Page`) and an `LLMClient` (receives the MCP tools list).
+2. **LLMClient** calls `identifyFunctionalFlows()`, which sequentially invokes three MCP tools:
+   - `get_page_structure` — page URL, title, heading text, element counts
+   - `get_form_fields` — every `<input>`, `<textarea>`, and `<select>` with id, type, label, and required flag
+   - `get_interactive_elements` — all buttons, inputs, and links with their attributes
+3. **LLMClient** analyzes the collected data heuristically (swap for a real LLM API call without changing any test code) and returns a `FlowAnalysis` containing typed `FunctionalFlow` objects.
+4. **Tests** assert on the analysis and then drive Playwright directly to execute each identified flow.
+
+---
+
+### MCPClient
+
+`src/test/utils/MCPClient.ts` — wraps Playwright page interactions as callable MCP tools.
+
+```typescript
+const mcpClient = new MCPClient(page);
+
+// Retrieve all available tools
+const tools = mcpClient.getTools();
+// tools: get_page_structure | get_form_fields | get_interactive_elements
+//        get_page_text      | navigate_to_url
+
+// Use a tool directly
+const structure = await mcpClient.getPageStructure();
+// { url, title, headings[], formCount, buttonCount, linkCount, inputCount }
+
+const fields = await mcpClient.getFormFields();
+// [{ tag, type, id, name, required, placeholder, label }, ...]
+```
+
+**Key types:**
+
+| Type | Description |
+|------|-------------|
+| `MCPTool` | `{ name, description, inputSchema, execute }` |
+| `PageStructure` | High-level page metadata (counts + headings) |
+| `FormField` | Single form element with label resolved from `<label for="">` |
+| `InteractiveElement` | Button / input / link with tag, type, id, text |
+
+---
+
+### LLMClient
+
+`src/test/utils/LLMClient.ts` — orchestrates MCP tools and analyzes the page to produce `FunctionalFlow` objects.
+
+```typescript
+const llmClient = new LLMClient(mcpClient.getTools());
+const analysis = await llmClient.identifyFunctionalFlows();
+// FlowAnalysis { pageTitle, url, flows[], summary, analyzedAt }
+```
+
+**Plugging in a real LLM:** replace the private `analyzeFlows()` method body with an API call to any LLM (Claude, GPT-4, Gemini…); the tool-calling contract and all test code remain unchanged.
+
+---
+
+### Flow Analysis
+
+Each `FunctionalFlow` returned by the LLM client has the following shape:
+
+```typescript
+interface FunctionalFlow {
+    id: string;                   // e.g. 'flow-form-submit'
+    name: string;                 // human-readable name
+    description: string;          // what the flow does
+    steps: string[];              // ordered list of actions
+    selectors: string[];          // CSS selectors of key elements
+    priority: 'high' | 'medium' | 'low';
+    category: 'form' | 'navigation' | 'interaction' | 'validation';
+}
+```
+
+**Flows identified automatically for the practice site:**
+
+| Flow ID | Category | Priority | Description |
+|---------|----------|----------|-------------|
+| `flow-form-submit` | form | 🔴 high | Fill all form fields and submit |
+| `flow-navigation` | navigation | 🟡 medium | Click through page links |
+| `flow-button-interactions` | interaction | 🟡 medium | Exercise all buttons |
+| `flow-validation` | validation | 🔴 high | Verify email/phone field validation |
 
 ---
 
